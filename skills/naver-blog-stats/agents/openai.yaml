@@ -1,0 +1,4 @@
+interface:
+  display_name: "네이버 블로그 통계"
+  short_description: "일간 순방문자와 평균 사용 시간을 같은 날짜로 대조합니다"
+  default_prompt: "$naver-blog-stats 네이버 통계를 날짜별로 대조해 두 기준을 충족한 날과 자료가 부족한 날을 구분해 줘."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "네이버 블로그 꾸미기"
+  short_description: "타이틀과 썸네일을 진단하고 PC와 모바일용 시안을 만듭니다"
+  default_prompt: "$naver-blog-design 네이버 블로그 외형을 진단하고 타이틀과 커버, 썸네일 시안을 만들어 줘."

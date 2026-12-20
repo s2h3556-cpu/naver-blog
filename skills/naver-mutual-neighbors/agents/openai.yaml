@@ -1,0 +1,4 @@
+interface:
+  display_name: "네이버 서로이웃"
+  short_description: "현재 로그인한 Chrome PC에서 서로이웃 신청과 결과를 관리합니다"
+  default_prompt: "$naver-mutual-neighbors 현재 로그인한 Chrome PC에서 서로이웃 후보와 문구를 준비하고 제외 사유를 알려 줘."

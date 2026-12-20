@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob: https: http:; base-uri 'none'; form-action 'none'">
+<title>기사 작성기 · 승훈's 놀이터</title>
+<style>/* STYLE */</style>
+</head>
+<body>
+<header>
+  <div class="brand"><i>H</i><span>승훈's 놀이터</span><b>기사 작성기</b></div>
+  <div class="tools">
+    <button id="fresh">＋ 새 글</button><button id="open">불러오기</button><button id="save">원고 저장</button>
+    <button id="send" class="primary">네이버로 옮기기 <span>↗</span></button>
+  </div>
+  <input type="file" id="file" accept=".json,application/json" hidden>
+</header>
+<main>
+  <section class="editor">
+    <div class="switch"><select id="samples" aria-label="원고 선택"></select><small id="saveState"></small></div>
+    <nav aria-label="원고 편집"><button data-tab="edit">원고</button><button data-tab="sources">사진·출처 <span id="nphotos"></span></button><button data-tab="video">경기 영상</button><button data-tab="style">글 서식</button></nav>
+    <div class="panels">
+      <div id="edit" class="panel">
+        <div class="row"><label for="title">기사 제목</label><small id="titleCount"></small></div>
+        <textarea id="title" rows="3" placeholder="주인공과 이번 사건의 핵심 사실을 앞에 쓰세요."></textarea>
+        <details id="ideas">
+          <summary>제목 후보 <span id="nideas"></span></summary>
+          <div id="choices"></div>
+          <p>첫 두 문장에서 제목의 핵심을 설명하세요. 한국인과의 인연이 주인공이나 소식의 배경을 자연스럽게 설명한다면 제목에 활용하세요.</p>
+          <label for="hook">첫머리</label>
+          <input id="hook" placeholder="예) 하피냐">
+          <label for="event">핵심 사건</label>
+          <input id="event" placeholder="예) 결승골로 역전승 이끌었다">
+          <label for="twist">반전·숫자</label>
+          <input id="twist" placeholder="예) 후반 추가시간에 터진 한 방">
+          <button id="combine">세 가지 제목 조합</button>
+        </details>
+        <div class="row block"><label for="tags">네이버 해시태그</label><small id="tagCount" aria-live="polite"></small></div>
+        <textarea id="tags" rows="2" placeholder="하피냐, 바르셀로나, 결승골" aria-describedby="tagHelp"></textarea>
+        <small id="tagHelp">쉼표나 #으로 구분하세요. 발행 설정에 따로 등록합니다.</small>
+        <div class="row block"><label for="body">본문</label><small id="bodyCount"></small></div>
+        <div class="format" aria-label="본문 도구">
+          <button data-type="heading">소제목</button><button data-type="bold">강조</button><button data-type="bubble">말풍선</button><button data-type="line">요약</button><button data-type="note">각주</button><button data-type="link">링크</button><button data-type="photo">＋ 사진</button>
+        </div>
+        <textarea id="body" rows="13" spellcheck="false" placeholder="첫 두 문장에 제목의 답과 보도 시점을 씁니다.&#10;&#10;한 문장씩 짧게 쓰고 문단 사이에 한 줄을 비우세요. 글자를 선택한 뒤 도구를 누르면 서식이 적용됩니다."></textarea>
+        <button id="goSource" class="strip"></button>
+        <button id="goVideo" class="strip"></button>
+        <details class="help"><summary>본문 작성법</summary>
+          <p>본문을 줄바꿈하면 미리보기와 복사본에서 문단 사이와 소제목 앞뒤가 한 줄씩 비워집니다. 서식 버튼으로 넣은 기호는 미리보기에서 사라집니다. 사진 위치를 바꾸려면 [사진1] 줄을 잘라 원하는 곳에 붙이세요.</p>
+          <p>말풍선은 질문이나 소제목, 요약은 한 줄 핵심에 씁니다. 직접 인용할 때는 발언자와 출처를 함께 적으세요. 각주는 문단 끝에 번호가 붙고 원문 링크 위에 모입니다.</p>
+        </details>
+      </div>
+      <div id="sources" class="panel" hidden>
+        <div class="row"><h2>작성 방식과 출처</h2></div>
+        <label for="origin">작성 방식</label><select id="origin"><option value="report">외신 기반 기사</option><option value="original">직접 작성한 분석·해설</option></select>
+        <label for="series">기사 유형</label><select id="series"><option value="news">일반 소식</option><option value="match">한국 선수 경기 분석</option><option value="guide">축구 해설</option><option value="people">해외 인물</option></select>
+        <label for="query">핵심 검색어</label><input id="query" placeholder="선수와 경기, 쟁점">
+        <label for="question">다음에 확인할 질문</label><input id="question" placeholder="확인 시점과 질문이 있을 때만 입력">
+        <label for="url">원문 또는 참고 자료 링크</label><input type="url" id="url" placeholder="https://…">
+        <p id="original"></p>
+        <div class="pair"><div><label for="media">매체·제공 기관</label><input id="media" placeholder="매체 또는 기관명"></div><div><label for="date">보도일·기준일</label><input type="date" id="date"></div></div>
+        <div class="row block"><h2>사진별 출처</h2><button id="addPhoto">＋ 사진 추가</button></div>
+        <p><span id="imageRules"></span> 각 사진의 <b>사진 설명</b>에는 출처만 넣습니다. AI 이미지는 설명을 비우고 AI 활용 설정을 켭니다.</p>
+        <div id="photos"></div>
+        <div id="candidates"></div>
+      </div>
+      <div id="video" class="panel" hidden>
+        <h2>구단 공식 유튜브</h2>
+        <label for="videoMode">경기 영상 첨부 방식</label>
+        <select id="videoMode"><option value="off">경기 영상 없음</option><option value="embed">경기 글 · 네이버 본문 재생</option><option value="link">외부 재생 제한 · 공식 링크만</option><option value="missing">아직 공식 영상이 없는 경기</option></select>
+        <div id="videoFields">
+          <label for="fixture">경기일 · 대회 · 두 팀과 스코어</label><input id="fixture" placeholder="2019.12.07 · PL · 토트넘 5–0 번리">
+          <label for="channel">구단 공식 채널명</label><input id="channel" placeholder="Tottenham Hotspur">
+          <label for="videoUrl">해당 경기 영상 주소</label><input type="url" id="videoUrl" placeholder="https://www.youtube.com/watch?v=…">
+          <p id="videoLink"></p>
+          <label class="verified"><input type="checkbox" id="verified">공식 채널과 경기일·대진·대회·결과를 대조했습니다.</label>
+          <div class="actions"><button id="videoPlace">본문 커서 위치에 넣기</button><button id="videoEnd">글 끝으로 이동</button></div>
+          <p>기본 위치는 각주와 원본 기사 링크 위입니다. 위치를 바꾸려면 본문에서 [경기영상] 한 줄을 옮기세요.</p>
+        </div>
+        <p>공식 채널의 해당 경기 하이라이트가 우선입니다. 외부 재생이 막히면 같은 경기의 확장판이나 상대 구단 공식 영상을 확인합니다. 공개 전에는 다른 경기 영상으로 대체하지 않습니다.</p>
+        <p><a href="https://help.naver.com/service/5593/contents/15530?lang=ko&amp;osType=PC" target="_blank" rel="noopener">네이버 외부 동영상 첨부 방법 ↗</a></p>
+      </div>
+      <div id="style" class="panel" hidden>
+        <h2>본문 기본값</h2>
+        <div class="presets"><button data-preset="main">승훈's 기본</button><button data-preset="news">속보형</button><button data-preset="review">리뷰형</button></div>
+        <label for="font">글꼴</label><select id="font"><option>나눔고딕</option><option>마루부리</option><option>시스템 글꼴</option></select>
+        <div class="pair"><div><label for="size">본문 크기</label><select id="size"><option>15</option><option>16</option><option>19</option></select></div>
+        <div><label for="leading">줄 간격</label><select id="leading"><option value="1.6">160%</option><option value="1.8">180%</option><option value="2">200%</option></select></div></div>
+        <div class="pair"><div><label for="align">정렬</label><select id="align"><option value="left">왼쪽</option><option value="center">가운데</option><option value="justify">양쪽</option></select></div>
+        <div><label for="sub">소제목 크기</label><select id="sub"><option>19</option><option>24</option></select></div></div>
+        <div class="pair"><label>글자색 <input id="ink" type="color"></label><label>강조색 <input id="accent" type="color"></label></div>
+        <h2 class="block">미리보기 기준</h2>
+        <p>PC 제목 32px · 말풍선 19px · 사진 설명 및 각주 13px. 화면에 해당 글꼴이 없으면 비슷한 시스템 글꼴로 표시합니다. 모바일은 좁은 화면에서 줄바꿈을 확인하는 용도입니다.</p>
+        <details open><summary>공개 글 24편에서 본 서식</summary>
+          <p>스포츠 블로그 6곳의 18편 중 12편이 본문 15px, 14편이 줄 간격 180%였습니다. 말풍선은 1곳의 3편에서 소제목으로 쓰였습니다.</p>
+          <p>해외축구 전문 2곳의 6편은 모두 왼쪽 정렬이었습니다. 구분선과 큰 소제목, 파란색 강조를 선택할 수 있게 했습니다.</p>
+          <p>기본 본문은 나눔고딕 19px·180%입니다. 소제목은 24px 남색으로 구분하고 인명과 주요 수치만 파란색으로 강조합니다.</p>
+        </details>
+        <p><a href="https://help.naver.com/service/5593/contents/4332?lang=ko" target="_blank" rel="noopener">네이버 기본 서체 설정 ↗</a>　<a href="https://help.naver.com/service/5593/contents/15532?lang=ko&amp;osType=PC" target="_blank" rel="noopener">인용구 설정 ↗</a></p>
+      </div>
+    </div>
+  </section>
+  <section class="preview">
+    <div class="viewbar"><b>미리보기</b><div class="seg"><button aria-pressed="true" id="pc">PC</button><button aria-pressed="false" id="mobile">모바일</button></div><button id="check"></button></div>
+    <div class="canvas" id="canvas"><article id="paper"></article></div>
+  </section>
+</main>
+<dialog id="transfer" aria-labelledby="transferTitle">
+  <div class="row"><h2 id="transferTitle">네이버로 옮기기</h2><button id="close" aria-label="닫기">×</button></div>
+  <div id="steps"></div>
+</dialog>
+<div id="toast" role="status" hidden></div>
+<script type="application/json" id="bundled"><!-- DRAFTS --></script>
+<!-- RULES -->
+<script>/* SCRIPT */</script>
+</body>
+</html>

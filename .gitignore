@@ -1,0 +1,43 @@
+# 기기별 설정, 원고 및 운영 기록
+/원고/
+/개인자료/
+/기기이전/
+/블로그 운영 설정.json
+/writer-options.js
+/connections.local.json
+/*.csv
+/*.json
+/*.html
+!/기사작성기.html
+!/index.html
+/*.lnk
+/*.png
+/*.jpg
+/*.webp
+*.local.*
+*.sqlite*
+*.db
+*.db-*
+*.lock
+*.bak
+*.tmp
+*.log
+*.zip
+*.7z
+*.env
+.env.*
+credentials*
+cookies*
+*.pem
+*.key
+/ChromePC/
+/NaverMutualNeighbors/
+# 생성한 스킬과 개발 환경
+/.agents/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.DS_Store
+Thumbs.db
+desktop.ini

@@ -1,0 +1,4 @@
+interface:
+  display_name: "네이버 블로그 벤치마킹"
+  short_description: "동종 블로그의 메뉴와 기사 탐색 경로를 비교해 개선점을 찾습니다"
+  default_prompt: "$naver-blog-benchmark 동종 네이버 블로그의 공통점과 내 블로그에 적용할 메뉴를 분석해 줘."
