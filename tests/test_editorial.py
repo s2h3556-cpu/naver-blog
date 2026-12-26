@@ -35,6 +35,20 @@ class Editorial(unittest.TestCase):
             news.preflight(dict(d, media='리그'))
         self.assertEqual(news.preflight(dict(d, url='https://example.org/',media='리그'))['minimum'], 1)
 
+    def test_cover_prefers_a_photo_in_body_order_without_blocking_a_fallback(self):
+        d=original()
+        photo=d['photos'][0]
+        chart=dict(photo,id=8,kind='graphic',credit='자체 제작 · 공식 기록')
+        with patch('visuals.image_hash',side_effect=lambda src: src):
+            d.update(body='도입\n[사진8]\n설명\n[사진3]\n비교\n[사진1]',
+                     photos=[dict(photo,src='own'),chart,dict(photo,id=3,src='field',
+                             kind='source',credit='구단',page='https://example.org/p',license='CC0')])
+            self.assertEqual(news.preflight(d)['cover']['candidate'],3)
+            d.update(body='도입\n[사진8]\n설명\n[사진1]',photos=[chart,dict(photo,src='own')])
+            self.assertEqual(news.preflight(d)['cover']['candidate'],1)
+            d.update(photos=[chart,dict(photo,kind='ai',src='ai')])
+            self.assertIsNone(news.preflight(d)['cover']['candidate'])
+
     def test_layout_counts_visible_text_and_gaps(self):
         self.assertEqual(layout('**가**\n[사진1]\n[기록](https://example.org/abc)\n[경기영상]'),([1],3,1))
         self.assertEqual(layout('가'*200+'\n[사진1]\n'+'나'*250)[2],1)
@@ -84,6 +98,9 @@ class Editorial(unittest.TestCase):
             news.change(self.db,d['id'],'submitting',check_files=True)
 
     def test_plan_uses_published_features_and_allows_shared_reference(self):
+        settings, revision = news.cfg.snapshot()
+        self.assertTrue(news.cfg.CONFIG.is_relative_to(self.folder))
+        news.cfg.save(dict(settings,daily_limit=12),revision)
         with patch.object(news,'publish_interval',return_value=news.timedelta(0)):
             for i in range(11):
                 d=dict(original('post'+str(i)),url='https://example.org/table',media='리그')

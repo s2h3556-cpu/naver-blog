@@ -450,7 +450,7 @@ function openTransfer(){
     $('transfer').showModal();return;
   }
   const s=draft.style;
-  steps.innerHTML='<p>글에 맞는 대표 사진을 지정하고 각 사진 설명란에 출처만 붙여 넣습니다. AI 이미지는 AI 활용 설정을 켜고 설명란은 비웁니다. 편집기에서 문단 사이와 소제목 앞뒤가 한 줄씩 비었는지 확인하세요. 사진과 설명은 붙여 두세요.</p>'+
+  steps.innerHTML='<p>첫 이미지와 네이버 대표 사진은 가능하면 주인공이나 현장을 실제 촬영한 사진으로 지정하세요. 분석 도표는 본문에 배치하세요. 각 사진 설명란에는 출처만 붙여 넣습니다. AI 이미지는 AI 활용 설정을 켜고 설명란은 비웁니다. 편집기에서 문단 사이와 소제목 앞뒤가 한 줄씩 비었는지 확인하세요. 사진과 설명은 붙여 두세요.</p>'+
     '<p><b>'+esc(s.font)+' '+s.size+'px · '+Math.round(Number(s.leading)*100)+'% · '+$('align').selectedOptions[0].text+' · 소제목 '+s.sub+'px</b><br>본문 '+s.ink+'　강조 '+s.accent+'　사진 설명·각주 13px</p>';
   let seq=0;
   function step(label,hint){

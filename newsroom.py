@@ -64,17 +64,54 @@ def connect(folder):
        series TEXT, query TEXT, question TEXT, draft_path TEXT)""")
     db.execute("""CREATE TABLE IF NOT EXISTS pc_worker (
        slot INTEGER PRIMARY KEY CHECK(slot=1), owner TEXT, expires TEXT, searched TEXT)""")
+    db.execute("""CREATE TABLE IF NOT EXISTS naver_schedule (
+       article_id TEXT PRIMARY KEY REFERENCES articles(id), at_kst TEXT NOT NULL UNIQUE)""")
     return db
 
 
-def worker(db, action, token=''):
+def daily_count(db, day, public_times=None):
+    times = public_times or {}
+    public = {k for k,t in times.items() if t.astimezone(KST).isoformat()[:10] == day}
+    published = set()
+    bookings = []
+    for row in db.execute("""SELECT status,post,updated,at_kst FROM articles
+        LEFT JOIN naver_schedule ON article_id=id
+        WHERE status IN ('published','scheduled','submitting')
+        AND (substr(updated,1,10)=? OR substr(at_kst,1,10)=?)""",(day,day)):
+        if row['status']=='published':
+            number = (row['post'] or '').rstrip('/').split('/')[-1]
+            if number not in times or number in public:
+                published.add(number)
+        elif row['at_kst']:
+            bookings.append(row['at_kst'])
+    # A scheduled post can appear in RSS before the local review records its URL.
+    unmatched = [times[k].astimezone(KST).isoformat()[:16] for k in public - published]
+    total = len(public | published)
+    for slot in bookings:
+        if slot[:16] in unmatched:
+            unmatched.remove(slot[:16])
+        else:
+            total += 1
+    return total
+
+
+def check_limit(db, day, settings, public_times=None):
+    limit = settings['daily_limit']
+    if daily_count(db,day,public_times) >= limit:
+        raise ValueError(f'{day} 하루 발행 한도 {limit}편 도달 · 발행과 예약 중지')
+
+
+def worker(db, action, token='', public_times=None):
     """One local editor at a time, even if the next scheduled check starts early."""
     db.execute('BEGIN IMMEDIATE')
     now = datetime.fromisoformat(clock())
     state = db.execute('SELECT * FROM pc_worker WHERE slot=1').fetchone()
     if action == 'start':
-        if not cfg.load()['enabled']:
+        settings = cfg.load()
+        if not settings['enabled']:
             return {'mode':'paused','pc':now.isoformat()}
+        if daily_count(db,now.date().isoformat(),public_times) >= settings['daily_limit']:
+            return {'mode':'paused','pc':now.isoformat(),'reason':'하루 발행 한도 도달'}
         if state is None:
             # An editor started before the first scheduled check can still be working.
             prior = db.execute("SELECT updated FROM articles WHERE status='ready'").fetchone()
@@ -153,7 +190,7 @@ def preflight(d,settings=None):
     return check_visuals(d,settings)
 
 
-def plan(db):
+def plan(db,public_times=None):
     settings=cfg.load()
     target=cfg.mix(settings)
     rows = db.execute("""SELECT series,query,question,title,post FROM editorial e
@@ -169,12 +206,12 @@ def plan(db):
         if sum(counts.values()) == 9 and len(followups) == 10:
             break
     review=daily_review.brief()
-    return {'settings':cfg.summary(settings),'goal':visitor_goal.overview(settings),'target':target, 'lastNine': counts,
+    return {'dailyCount':daily_count(db,clock()[:10],public_times),'settings':cfg.summary(settings),'goal':visitor_goal.overview(settings),'target':target, 'lastNine': counts,
             'consider': [k for k in MIX if counts[k] < target[k]], 'daily':review,
             'followups':daily_review.apply_to(followups,review)}
 
 
-def reserve(db, d, *, web=False, path=None,settings=None):
+def reserve(db, d, *, web=False, path=None,settings=None,public_times=None):
     settings=settings or cfg.load()
     cfg.ensure_enabled(settings)
     preflight(d,settings)
@@ -187,6 +224,7 @@ def reserve(db, d, *, web=False, path=None,settings=None):
     report_url = source(d['url']) if d['origin']=='report' else None
     now=clock()
     db.execute('BEGIN IMMEDIATE')
+    check_limit(db,now[:10],settings,public_times)
     hit=db.execute("""SELECT id,status,claim FROM articles
       WHERE id=? OR (event=? AND angle=?) OR fact=? OR url=? OR title=?""",
       (d['id'],key(d['eventKey']),key(d['angleKey']),key(d['claim']),report_url,d['title'])).fetchone()
@@ -260,11 +298,16 @@ def verify_ready(db, ident, settings):
         raise ValueError('등록된 기사와 원고가 다릅니다. 발행 전 확인하세요.')
 
 
-def change(db, ident, state, post='', *, public_times=None, token='', check_files=False):
+def change(db, ident, state, post='', *, public_times=None, token='', check_files=False, at=''):
+    if at and (state not in ('submitting','scheduled') or not token
+               or not re.fullmatch(r'\d{4}-\d\d-\d\dT\d\d:[0-5]0',at)):
+        raise ValueError('네이버 예약은 본인 토큰과 한국시각 YYYY-MM-DDTHH:MM 필요')
+    if state=='scheduled' and not at:
+        raise ValueError('확인한 네이버 예약 시각 필요')
     if state=='published':
         if not re.fullmatch(r'https://(?:m\.)?blog\.naver\.com/s2h3556/\d+/?',post):
             raise ValueError('승훈 블로그의 발행 URL 확인 필요')
-    prior={'submitting':('ready',),'published':('submitting',),'held':('ready','submitting'),'ready':('held',)}[state]
+    prior={'submitting':('ready',),'scheduled':('submitting',),'published':('submitting','scheduled'),'held':('ready','submitting'),'ready':('held',)}[state]
     announced = None
     verified = None
     while True:
@@ -282,8 +325,24 @@ def change(db, ident, state, post='', *, public_times=None, token='', check_file
             raise ValueError('다른 원고의 발행 상태를 먼저 확인하세요.')
         due = next_publish_time(db, public_times, ident=ident,settings=settings) if state == 'submitting' else None
         now = clock()
+        if state == 'submitting':
+            check_limit(db,now[:10],settings,public_times)
+            if at and at[:10] != now[:10]:
+                check_limit(db,at[:10],settings,public_times)
         remaining = (due - datetime.fromisoformat(now)).total_seconds() if due else 0
-        if state == 'submitting' and token:
+        if at:
+            slot = datetime.fromisoformat(at).replace(tzinfo=KST)
+            if state == 'submitting':
+                last_slot = db.execute('SELECT max(at_kst) FROM naver_schedule').fetchone()[0]
+                if slot <= datetime.fromisoformat(now) or (due and slot < due):
+                    raise ValueError('예약 시각이 지났거나 발행 간격 부족')
+                if last_slot and slot < datetime.fromisoformat(last_slot) + publish_interval(settings):
+                    raise ValueError('예약 중복 또는 간격 부족')
+                remaining = 0
+            elif not db.execute('SELECT 1 FROM naver_schedule WHERE article_id=? AND at_kst=?',
+                                (ident,slot.isoformat())).fetchone():
+                raise ValueError('신청한 예약 시각과 다름')
+        if state in ('submitting','scheduled') and token:
             owner = db.execute('SELECT owner,expires FROM pc_worker WHERE slot=1').fetchone()
             if not owner or token != owner['owner'] or datetime.fromisoformat(owner['expires']) <= datetime.fromisoformat(now):
                 raise ValueError('발행 전 실행 권한 만료 또는 다른 작업이 진행 중')
@@ -293,6 +352,15 @@ def change(db, ident, state, post='', *, public_times=None, token='', check_file
             if state=='submitting' and revision!=cfg.revision():
                 db.rollback()
                 continue
+            if state == 'submitting' and at:
+                db.execute('INSERT INTO naver_schedule(article_id,at_kst) VALUES (?,?)',(ident,slot.isoformat()))
+            if state == 'held':
+                db.execute('DELETE FROM naver_schedule WHERE article_id=?',(ident,))
+            if state == 'published' and row[0]=='scheduled':
+                booked = db.execute('SELECT at_kst FROM naver_schedule WHERE article_id=?',(ident,)).fetchone()
+                if not booked or datetime.fromisoformat(booked[0])>datetime.fromisoformat(now):
+                    raise ValueError('네이버 예약 시각을 확인하세요.')
+                now=booked[0]
             db.execute('UPDATE articles SET status=?,updated=?,post=? WHERE id=?',(state,now,post or None,ident))
             return
         # Leave the draft ready and release SQLite while other runs can inspect or hold it.
@@ -303,6 +371,7 @@ def change(db, ident, state, post='', *, public_times=None, token='', check_file
         if remaining <= 0:
             # Decode files once outside the lock, then recheck ownership and timing.
             verify_ready(db, ident,settings)
+            public_times = read_public_times() if announced is not None else public_times
             verified = revision
             continue
         if announced != due:
@@ -313,7 +382,8 @@ def change(db, ident, state, post='', *, public_times=None, token='', check_file
 
 def main():
     parser=argparse.ArgumentParser()
-    parser.add_argument('mode',choices=['goal','record-day','settings','schedule-request','schedule-applied','list','plan','check','prepare','prepare-web','submitting','published','held','ready','start','search','renew','finish'])
+    parser.add_argument('mode',choices=['goal','record-day','settings','schedule-request','schedule-applied','list','plan','check','prepare','prepare-web','submitting','scheduled','published','held','ready','start','search','renew','finish'])
+    parser.add_argument('--at',default='')
     parser.add_argument('--token',default='')
     parser.add_argument('ref',nargs='?',default='')
     parser.add_argument('post',nargs='?',default='')
@@ -338,24 +408,24 @@ def main():
     if args.mode=='check':
         print(json.dumps(preflight(load_draft(Path(args.ref))),ensure_ascii=False))
         return
-    public_times = read_public_times() if args.mode in ('prepare','prepare-web','submitting') else None
+    public_times = read_public_times() if args.mode in ('start','prepare','prepare-web','submitting','plan') else None
     with closing(connect(OUT)) as db, db:
         if args.mode in ('start','search','renew','finish'):
-            result = worker(db,args.mode,args.ref)
+            result = worker(db,args.mode,args.ref,public_times)
             db.commit()
             print(json.dumps(result,ensure_ascii=False))
         elif args.mode=='plan':
-            print(json.dumps(plan(db),ensure_ascii=False))
+            print(json.dumps(plan(db,public_times),ensure_ascii=False))
         elif args.mode=='list':
-            rows=db.execute('''SELECT id,event,angle,title,category,claim,status,updated,post,draft_id AS webId
-                               FROM articles LEFT JOIN web_drafts ON article_id=id ORDER BY updated DESC''')
+            rows=db.execute('''SELECT id,event,angle,title,category,claim,status,updated,post,draft_id AS webId,at_kst AS scheduledAt
+                               FROM articles LEFT JOIN web_drafts w ON w.article_id=id LEFT JOIN naver_schedule s ON s.article_id=id ORDER BY updated DESC''')
             for row in rows:
                 if not args.ref or key(args.ref) in key(str(tuple(row))):
                     print(json.dumps(dict(row),ensure_ascii=False))
         elif args.mode in ('prepare','prepare-web'):
             d=load_draft(Path(args.ref))
             settings=cfg.load()
-            reserve(db,d,web=args.mode=='prepare-web',path=Path(args.ref),settings=settings)
+            reserve(db,d,web=args.mode=='prepare-web',path=Path(args.ref),settings=settings,public_times=public_times)
             path=OUT/(d['id']+'.html')
             with path.open('x',encoding='utf-8') as f:
                 f.write(build([d],rules=cfg.visual(settings)))
@@ -364,7 +434,7 @@ def main():
             if due and due > datetime.fromisoformat(clock()):
                 print('편집 가능 · 발행 가능 시각', due.isoformat())
         else:
-            change(db,args.ref,args.mode,args.post,public_times=public_times,token=args.token,check_files=True)
+            change(db,args.ref,args.mode,args.post,public_times=public_times,token=args.token,check_files=True,at=args.at)
             db.commit()
             print(args.mode,args.ref,args.post)
 

@@ -38,12 +38,13 @@ ORIGINS = ('외신과 직접 작성', '직접 작성만', '외신 기반만')
 QUEUE = ('동순위면 웹 원고 우선', '동순위면 새 원고 우선', '웹 원고 사용 안 함')
 IMAGES = ('사진·도표·AI 삽화 허용', 'AI 삽화 제외', '직접 촬영·제작한 도표만')
 CHOICES = dict(priority=PRIORITIES, origins=ORIGINS, queue=QUEUE, images=IMAGES)
-DEFAULTS = dict(enabled=True, daily_uv_goal=500, duration_goal=100, publish_gap=15, search_gap=15, priority=PRIORITIES[0],
+DEFAULTS = dict(enabled=True, daily_limit=10, daily_uv_goal=500, duration_goal=100, publish_gap=15, search_gap=15, priority=PRIORITIES[0],
                 origins=ORIGINS[0], queue=QUEUE[0], teams='맨유, 레알 마드리드, 바르셀로나, 아틀레티코 마드리드',
                 players='손흥민, 이강인, 김민재, 이재성', exclude='', note='',
                 match=5, guide=3, people=2, min_images=1, image_chars=450, first_image=250,
                 image_gap=550, images=IMAGES[0], max_tags=30, schedule_request=None)
 LIMITS = {
+    'daily_limit': ('하루 발행 한도', 1, 1440),
     'daily_uv_goal':('하루 순방문자 목표',1,100000000), 'duration_goal':('평균 사용 시간 목표',1,86400),
     'publish_gap': ('최소 발행 간격', 15, 1440), 'search_gap': ('최소 검색 간격', 15, 1440),
     'match': ('한국 선수 경기 분석',0,10), 'guide': ('축구 해설',0,10), 'people': ('해외 인물',0,10),
@@ -59,6 +60,8 @@ VISUAL = ('min_images','image_chars','first_image','image_gap','max_tags','image
 
 
 def validate(raw):
+    if isinstance(raw,dict) and 'daily_limit' not in raw:
+        raw=dict(raw,daily_limit=DEFAULTS['daily_limit'])
     # Keep settings and backups from before the goal tab was added.
     if isinstance(raw,dict) and set(raw)==set(DEFAULTS)-{'daily_uv_goal','duration_goal'}:
         raw=dict(raw,daily_uv_goal=DEFAULTS['daily_uv_goal'],duration_goal=DEFAULTS['duration_goal'])

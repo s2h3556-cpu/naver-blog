@@ -44,6 +44,26 @@ class PublishTiming(unittest.TestCase):
             news.reserve(self.db, draft('second'))
         self.sleep.assert_not_called()
 
+    def test_daily_limit(self):
+        feed = {str(i): self.now for i in range(1,11)}
+        self.assertEqual(news.daily_count(self.db,'2026-12-20',feed),10)
+        with self.db:
+            self.assertEqual(news.worker(self.db,'start',public_times=feed)['mode'],'paused')
+        for at in ('','2026-12-21T12:00'):
+            with self.assertRaisesRegex(ValueError,'하루 발행 한도'), self.db:
+                news.change(self.db,'second','submitting',token='test',at=at,public_times=feed)
+        self.assertEqual(self.status(),'ready')
+        self.assertEqual(news.daily_count(self.db,'2026-12-21',feed),0)
+
+    def test_custom_limit_and_future_slot(self):
+        with self.db:
+            self.db.execute("INSERT INTO articles(id,status,updated) VALUES('book','scheduled',?)",(self.now.isoformat(),))
+            self.db.execute("INSERT INTO naver_schedule VALUES('book','2026-12-21T10:00:00+09:00')")
+        self.assertEqual(news.daily_count(self.db,'2026-12-20'),2)
+        self.assertEqual(news.daily_count(self.db,'2026-12-21'),1)
+        with self.assertRaisesRegex(ValueError,'하루 발행 한도'):
+            news.check_limit(self.db,'2026-12-21',dict(daily_limit=1))
+
     def status(self):
         return self.db.execute("SELECT status FROM articles WHERE id='second'").fetchone()[0]
 

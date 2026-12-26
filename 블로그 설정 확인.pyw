@@ -62,6 +62,7 @@ class Editor:
         self.controls['enabled']=ttk.Checkbutton(schedule,text='네이버 발행 허용',variable=self.fields['enabled'])
         self.controls['enabled'].pack(anchor='w',pady=(2,6))
         self.hint(schedule,'끄면 발행 대기 중에도 다음 검사에서 멈춥니다. 기존 게시글과 서로이웃 예약은 유지됩니다.')
+        self.field(schedule,'daily_limit','하루 발행 한도','편   ·   발행과 예약 합산, 한국 시각 자정에 초기화')
         self.field(schedule,'publish_gap','최소 발행 간격','분   ·   직전 글의 실제 발행 시각부터 계산')
         self.field(schedule,'search_gap','최소 검색 간격','분   ·   새 기사 검색을 다시 허용하는 간격')
         self.heading(schedule,'PC 예약 작업')

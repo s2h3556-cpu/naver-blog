@@ -101,4 +101,12 @@ def check_visuals(d, rules=None):
         if digest in seen:
             raise ValueError('같은 이미지 파일을 여러 번 넣지 마세요.')
         seen.add(digest)
-    return {'characters': count, 'minimum': minimum, 'images': len(ids)}
+    # Source and own are candidates only. Check the actual subject in the editor.
+    candidates = {p['id'] for p in photos if p.get('kind', 'source') in ('source', 'own')}
+    cover = next((num for num in ids if num in candidates), None)
+    if cover is None:
+        hint = '관련 실사진을 먼저 찾고, 확보하기 어려울 때만 대체 이미지를 검토하세요.'
+    else:
+        hint = f'[사진{cover}]이 실제 촬영 사진인지 확인하고 첫 이미지와 네이버 대표 사진으로 우선 지정하세요.'
+    return {'characters': count, 'minimum': minimum, 'images': len(ids),
+            'cover': {'candidate': cover, 'hint': hint}}

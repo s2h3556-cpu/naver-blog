@@ -1,14 +1,14 @@
 {
   "enabled": true,
   "publish_gap": 30,
-  "search_gap": 15,
+  "search_gap": 30,
   "priority": "경기·화제 소식 우선",
   "origins": "외신과 직접 작성",
   "queue": "동순위면 웹 원고 우선",
   "teams": "맨유, 레알 마드리드, 바르셀로나, 아틀레티코 마드리드",
   "players": "손흥민, 이강인, 김민재, 이재성",
   "exclude": "",
-  "note": "",
+  "note": "첫 이미지와 네이버 대표 사진은 가능하면 실제 촬영한 인물·현장 사진을 우선한다. 재사용 가능한 원문 사진이나 관련 자료사진을 찾고 자체 제작한 분석 도표는 본문에 배치한다.",
   "match": 5,
   "guide": 3,
   "people": 2,
@@ -20,5 +20,6 @@
   "max_tags": 30,
   "schedule_request": null,
   "daily_uv_goal": 500,
-  "duration_goal": 100
+  "duration_goal": 100,
+  "daily_limit": 10
 }
